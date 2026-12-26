@@ -1,0 +1,25 @@
+name: Notebook checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    strategy:
+      matrix:
+        python: ['3.9', '3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest -v
+      - run: python -m pip install .
+      - name: Check installed CLI and sample findings
+        run: |
+          status=0
+          litepreflight --json example.ipynb > report.json || status=$?
+          test "$status" = 1
+          python -c 'import json; assert [f["rule"] for f in json.load(open("report.json"))[0]["findings"]] == ["LP02", "LP01"]'
