@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "litepreflight"
+version = "0.1.0"
+description = "Offline Python notebook portability checks for JupyterLite"
+requires-python = ">=3.9"
+readme = "README.md"
+license = {file = "LICENSE"}
+
+[project.scripts]
+litepreflight = "litepreflight:main"
+
+[tool.setuptools]
+py-modules = ["litepreflight"]
