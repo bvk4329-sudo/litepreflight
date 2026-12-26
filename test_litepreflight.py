@@ -1,4 +1,9 @@
+import json
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from litepreflight import scan, inspect_book
 
 
@@ -32,3 +37,35 @@ class Checks(unittest.TestCase):
         result = list(inspect_book({"cells": [{"cell_type": "markdown"},
             {"cell_type": "code", "source": ["%pip install pandas\n", "import tkinter"]}]}))
         self.assertEqual((result[0]["cell"], result[0]["line"]), (2, 2))
+
+    def test_mixed_directory_cli(self):
+        script = Path(__file__).with_name("litepreflight.py").resolve()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            checkpoints = root / ".ipynb_checkpoints"
+            checkpoints.mkdir()
+            clean = root / "clean.ipynb"
+            clean.write_text(json.dumps({"cells": []}), encoding="utf-8")
+            flagged = root / "flagged.ipynb"
+            checkpoint = checkpoints / flagged.name
+            checkpoint.write_text(json.dumps({"cells": [
+                {"cell_type": "code", "source": "!ls"}
+            ]}), encoding="utf-8")
+
+            def run(expected_status):
+                result = subprocess.run([sys.executable, str(script), "--json", str(root)],
+                                        capture_output=True, text=True)
+                self.assertEqual(result.returncode, expected_status, result.stderr)
+                return {item["file"]: item for item in json.loads(result.stdout)}
+
+            self.assertEqual(run(0), {str(clean): {"file": str(clean), "findings": []}})
+
+            checkpoint.rename(flagged)
+            finding = run(1)[str(flagged)]["findings"]
+            self.assertEqual([item["rule"] for item in finding], ["LP01"])
+
+            broken = root / "broken.ipynb"
+            broken.write_text("{", encoding="utf-8")
+            reports = run(2)
+            self.assertTrue(reports[str(broken)]["error"])
+            self.assertEqual(reports[str(flagged)]["findings"], finding)
