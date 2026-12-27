@@ -1,7 +1,9 @@
 """Find likely browser portability issues without running notebook cells."""
 import argparse
 import ast
+import io
 import json
+import tokenize
 from pathlib import Path, PureWindowsPath
 
 RULES = {
@@ -13,6 +15,17 @@ RULES = {
     "LP06": "Colab API. Replace hosted drive or upload helpers with bundled files.",
     "LP07": "Could not parse this cell. Check syntax and IPython extensions manually.",
 }
+
+
+def _string_lines(source):
+    """Lines starting inside a multiline string, even in a mixed IPython cell."""
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.STRING:
+                yield from range(token.start[0] + 1, token.end[0] + 1)
+    except (tokenize.TokenError, IndentationError):
+        # Let the parser below report any remaining syntax error.
+        return
 
 
 def scan(source):
@@ -27,9 +40,16 @@ def scan(source):
     try:
         tree = ast.parse(source)
     except SyntaxError:
+        string_lines = set(_string_lines(source))
         for i, line in enumerate(lines):
+            if i + 1 in string_lines:
+                continue
             stripped = line.lstrip()
-            if stripped.startswith(("!", "%", "?")):
+            target, _, value = stripped.partition("=")
+            if target.rstrip().isidentifier() and value.lstrip().startswith("!"):
+                lines[i] = line[:len(line) - len(stripped)] + "pass"
+                yield i + 1, "LP01"
+            elif stripped.startswith(("!", "%", "?")):
                 if stripped.startswith("!"):
                     command = stripped[1:].strip().split()
                     yield i + 1, "LP04" if command[:1] in (["pip"], ["pip3"]) else "LP01"

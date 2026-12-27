@@ -45,7 +45,7 @@ file reports with either findings or an error. Review paths before sharing.
 
 | Rule | Check |
 | --- | --- |
-| LP01 | Shell escape at the start of a line |
+| LP01 | Shell escape at the start of a line or assigned to a name (e.g. files = !ls) |
 | LP02 | Literal absolute or home path in common file calls |
 | LP03 | Selected process, Windows and desktop GUI imports |
 | LP04 | Shell pip or pip3 command |

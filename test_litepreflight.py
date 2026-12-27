@@ -6,6 +6,15 @@ class Checks(unittest.TestCase):
     def test_shell(self):
         self.assertEqual(list(scan("!ls\n!pip install x")), [(1, "LP01"), (2, "LP04")])
 
+    def test_shell_assignments_keep_later_findings(self):
+        cell = "if ready:\n    files = !ls\n    size=!du -sh\nimport subprocess"
+        self.assertEqual(list(scan(cell)), [(2, "LP01"), (3, "LP01"), (4, "LP03")])
+
+    def test_shell_assignment_ignores_strings_and_comparisons(self):
+        cell = 's = "!ls"\na != b\n# files = !ls\n"""notes\nfiles = !ls\n"""\nfiles = !ls'
+        self.assertEqual(list(scan(cell)), [(7, "LP01")])
+        self.assertEqual(list(scan("a == !ls")), [(1, "LP07")])
+
     def test_literals(self):
         self.assertFalse(list(scan('"""hello\n!ls\n"""\n# import subprocess')))
 
